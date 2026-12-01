@@ -104,7 +104,7 @@
       ? 'Menampilkan data contoh (belum ada data tersimpan dari FinTrack).'
       : 'Menampilkan data dari FinTrack di browser ini.';
 
-    // ---------- 2. GROUP BY MONTH ----------
+    // ---------- 2. GROUP BY DAY ----------
     // Like a Python dict: { '2026-06': {income: 0, expense: 0}, ... }
     const days = {};
     transactions.forEach(tx => {
@@ -121,6 +121,10 @@
     });
     const incomeData  = keys.map(k => days[k].income);
     const expenseData = keys.map(k => days[k].expense);
+    // ---------- 3. HELPERS ----------
+    const rupiah = v => new Intl.NumberFormat('id-ID', {
+      style: 'currency', currency: 'IDR', maximumFractionDigits: 0
+    }).format(Math.round(v));
 
     // ---------- 4. SUMMARY + TABLE ----------
     const totalIncome  = incomeData.reduce((a, b) => a + b, 0);   // like sum(list)
