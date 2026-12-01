@@ -106,25 +106,21 @@
 
     // ---------- 2. GROUP BY MONTH ----------
     // Like a Python dict: { '2026-06': {income: 0, expense: 0}, ... }
-    const months = {};
+    const days = {};
     transactions.forEach(tx => {
-      const key = String(tx.date).slice(0, 7);          // '2026-06'
-      if (!months[key]) months[key] = { income: 0, expense: 0 };
-      months[key][tx.type === 'income' ? 'income' : 'expense'] += tx.amount;
+      const d = new Date(tx.date);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;   // '2026-06-14'
+      if (!days[key]) days[key] = { income: 0, expense: 0 };
+      days[key][tx.type === 'income' ? 'income' : 'expense'] += tx.amount;
     });
 
-    const keys = Object.keys(months).sort();            // oldest -> newest
+    const keys = Object.keys(days).sort();            // oldest -> newest
     const labels = keys.map(k => {
-      const [y, m] = k.split('-').map(Number);
-      return new Date(y, m - 1, 1).toLocaleDateString('id-ID', { month: 'short', year: 'numeric' });
+      const [y, m, d] = k.split('-').map(Number);
+      return new Date(y, m - 1, d).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
     });
-    const incomeData  = keys.map(k => months[k].income);
-    const expenseData = keys.map(k => months[k].expense);
-
-    // ---------- 3. HELPERS ----------
-    const rupiah = v => new Intl.NumberFormat('id-ID', {
-      style: 'currency', currency: 'IDR', maximumFractionDigits: 0
-    }).format(Math.round(v));
+    const incomeData  = keys.map(k => days[k].income);
+    const expenseData = keys.map(k => days[k].expense);
 
     // ---------- 4. SUMMARY + TABLE ----------
     const totalIncome  = incomeData.reduce((a, b) => a + b, 0);   // like sum(list)
