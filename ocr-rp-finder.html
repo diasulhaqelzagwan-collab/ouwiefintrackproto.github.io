@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FinTrack · Scan Struk</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.1/tesseract.min.js"></script>
+  <script>
+    if (typeof Tesseract === 'undefined') {
+      document.write('<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"><\/script>');
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif; margin: 0; padding: 0; }
+    body { background: #f3f6fc; display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 1rem; }
+    .app-card { max-width: 900px; width: 100%; background: white; border-radius: 2rem;
+      box-shadow: 0 20px 35px -8px rgba(0,20,50,.15), 0 8px 18px -6px rgba(0,0,0,.05); padding: 1.8rem 1.8rem 2.2rem; }
+    .back { display: inline-block; margin-bottom: 1rem; color: #1a4c8c; text-decoration: none; font-size: .9rem; }
+    h1 { font-size: 1.9rem; font-weight: 600; letter-spacing: -.02em; color: #0b1e3a; display: flex; align-items: center; gap: .5rem; margin-bottom: .25rem; }
+    h1 span { background: #e8f0fe; font-size: 1.2rem; padding: .25rem .8rem; border-radius: 40px; color: #1a4c8c; font-weight: 500; }
+    .subhead { color: #52637a; font-size: .95rem; margin-bottom: 1.8rem; border-left: 3px solid #3b82f6; padding-left: .9rem; }
+
+    .form-title { font-weight: 600; font-size: 1.2rem; color: #142b4b; margin-bottom: .9rem; display: flex; align-items: center; gap: .4rem; }
+
+    /* drop zone */
+    #drop { border: 2px dashed #cddef5; border-radius: 1.5rem; padding: 1.6rem 1rem; text-align: center; background: #f9fcff;
+      color: #3a5b81; cursor: pointer; transition: .15s; }
+    #drop.over, #drop:focus-visible { border-color: #3b82f6; background: #f0f6ff; outline: none; }
+    #preview { max-width: 100%; max-height: 240px; margin-top: 1rem; border-radius: 1rem; display: none; }
+    progress { width: 100%; height: 8px; margin-top: 1rem; display: none; accent-color: #0e2e5c; }
+    #status { color: #7087a3; font-size: .85rem; min-height: 1.3em; margin-top: .5rem; }
+    .opt { display: block; margin-top: .5rem; font-size: .8rem; color: #52637a; }
+
+    /* results */
+    .list-header { display: flex; align-items: center; justify-content: space-between; margin: 1.8rem 0 1rem; gap: .5rem; flex-wrap: wrap; }
+    .list-header h2 { font-size: 1.3rem; font-weight: 600; color: #142b4b; }
+    .hint { color: #7087a3; font-size: .85rem; margin: -.4rem 0 1rem; }
+    .tx-list { display: flex; flex-direction: column; gap: .6rem; max-height: 480px; overflow-y: auto; padding-right: .3rem; }
+    .tx-row { background: #fbfdff; border: 1px solid #e4edfb; border-radius: 1.2rem; padding: .9rem 1.2rem; display: flex; flex-direction: column; gap: .6rem; }
+    .tx-row:hover { background: #f4faff; border-color: #c7daf5; }
+    .tx-row.off { opacity: .5; }
+    .row-top, .row-bottom { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+    .row-top .f-desc { flex: 2 1 180px; }
+    .row-top .f-amount { flex: 1 1 120px; }
+    .row-bottom select { flex: 1 1 120px; }
+    .tx-row input[type="text"], .tx-row input[type="number"], .tx-row select {
+      background: #f2f6fd; border: 1px solid #d9e5f5; border-radius: 1rem; padding: .65rem .9rem; font-size: .92rem; outline: none; transition: .15s; min-width: 0; }
+    .tx-row input:focus, .tx-row select:focus { border-color: #3b82f6; background: white; box-shadow: 0 0 0 3px rgba(59,130,246,.15); }
+    .tx-row input.bad { border-color: #c02b2b; }
+    .keep { font-size: .82rem; color: #3a5b81; display: flex; align-items: center; gap: .3rem; white-space: nowrap; }
+    .src { font-size: .72rem; color: #7087a3; word-break: break-word; }
+    .src b { color: #b23b3b; font-weight: 600; }
+    .delete-btn { background: none; border: none; font-size: 1.3rem; line-height: 1; color: #9aafc6; cursor: pointer; padding: 0 .3rem; opacity: .7; transition: .1s; }
+    .delete-btn:hover { color: #c02b2b; opacity: 1; transform: scale(1.1); }
+    .empty-state { text-align: center; color: #8a9eb8; padding: 2rem 1rem; font-size: 1rem; background: #fafdff; border-radius: 1.5rem; border: 1px dashed #cfdef2; }
+
+    .btn-primary { background: #0e2e5c; border: none; border-radius: 2rem; padding: .9rem 2rem; color: white; font-weight: 600; font-size: 1rem; cursor: pointer;
+      transition: .15s; box-shadow: 0 6px 14px rgba(14,46,92,.2); margin-top: 1rem; }
+    .btn-primary:hover { background: #1b3f74; transform: scale(.98); }
+    .btn-primary:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+    .clear-btn { background: none; border: 1px solid #cddef5; border-radius: 2rem; padding: .4rem 1.2rem; font-size: .8rem; font-weight: 500; color: #3a5b81; cursor: pointer; }
+    .clear-btn:hover { background: #edf3fe; border-color: #9bb9e0; }
+
+    details { margin-top: 1.6rem; }
+    summary { cursor: pointer; font-weight: 600; color: #142b4b; }
+    textarea { width: 100%; min-height: 140px; margin-top: .7rem; padding: .8rem 1rem; border: 1px solid #d9e5f5; border-radius: 1rem; background: #f2f6fd;
+      font: .85rem/1.4 ui-monospace, Menlo, Consolas, monospace; color: #0b1f37; }
+
+    .toast-msg { position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%); background: #1f3b5c; color: white; padding: .7rem 1.5rem; border-radius: 40px;
+      font-size: .9rem; font-weight: 500; box-shadow: 0 10px 20px rgba(0,0,0,.15); opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 999; max-width: 90vw; text-align: center; }
+    .toast-msg.show { opacity: 1; }
+    .tx-list::-webkit-scrollbar { width: 6px; }
+    .tx-list::-webkit-scrollbar-track { background: #edf3fc; border-radius: 10px; }
+    .tx-list::-webkit-scrollbar-thumb { background: #b8cce6; border-radius: 10px; }
+    @media (max-width: 550px) { .app-card { padding: 1.3rem; } .btn-primary { width: 100%; } }
+  </style>
+</head>
+<body>
+  <div class="app-card">
+    <a class="back" href="index.html">← Kembali ke FinTrack</a>
+    <h1>🧾 Scan Struk <span>OCR</span></h1>
+    <div class="subhead">Unggah gambar struk (JPG/PNG), cek hasil bacaan, lalu simpan ke FinTrack.</div>
+
+    <div class="form-title">📷 Pilih gambar</div>
+    <div id="drop" tabindex="0" role="button" aria-label="Pilih atau tarik gambar ke sini">
+      <strong>Pilih gambar</strong> atau tarik ke sini
+      <input id="file" type="file" accept="image/png,image/jpeg" hidden>
+      <img id="preview" alt="Pratinjau gambar">
+    </div>
+    <progress id="bar" max="1" value="0"></progress>
+    <div id="status" aria-live="polite"></div>
+    <label class="opt"><input type="checkbox" id="whitelist"> Mode angka (hanya membaca R, p, angka, . , : -). Coba jika angka masih salah terbaca.</label>
+
+    <div class="list-header">
+      <h2>🔎 Hasil deteksi “Rp”</h2>
+      <button class="clear-btn" id="discardBtn" style="display:none">Buang semua</button>
+    </div>
+    <div class="hint" id="hint" style="display:none">Perbaiki deskripsi, jumlah, tipe, dan kategori bila perlu. Hapus centang untuk melewatkan baris.</div>
+    <div class="tx-list" id="list"><div class="empty-state">✨ Belum ada hasil.<br>Unggah gambar untuk memulai.</div></div>
+    <button class="btn-primary" id="saveBtn" style="display:none">Simpan ke FinTrack</button>
+
+    <details>
+      <summary>Teks hasil OCR</summary>
+      <textarea id="text" readonly placeholder="Teks hasil OCR muncul di sini"></textarea>
+    </details>
+  </div>
+  <div class="toast-msg" id="toast"></div>
+
+<script>
+(function () {
+  const STORAGE_KEY = 'fin_tracker_idr_transactions';   // same key FinTrack uses
+  const CATEGORIES = [
+    ['makanan','🍔 Makanan'], ['transportasi','🚗 Transportasi'], ['belanja','🛍️ Belanja'],
+    ['tagihan','📄 Tagihan'], ['hiburan','🎬 Hiburan'], ['gaji','💼 Gaji'], ['lainnya','📦 Lainnya']
+  ];
+  const $ = id => document.getElementById(id);
+  const drop = $('drop'), fileInput = $('file'), preview = $('preview'), bar = $('bar');
+  const statusEl = $('status'), textEl = $('text'), listEl = $('list');
+  const saveBtn = $('saveBtn'), discardBtn = $('discardBtn'), hintEl = $('hint');
+  let rows = [];
+
+  // ---------- toast ----------
+  let toastTimer;
+  function toast(msg) {
+    const t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2400);
+  }
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+  // ---------- upload ----------
+  drop.addEventListener('click', () => fileInput.click());
+  drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } });
+  drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+  drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); });
+  fileInput.addEventListener('change', () => { if (fileInput.files[0]) handleFile(fileInput.files[0]); fileInput.value = ''; });
+
+  async function handleFile(file) {
+    if (!/^image\/(png|jpe?g)$/.test(file.type)) { statusEl.textContent = 'Pilih gambar JPG atau PNG.'; return; }
+    if (typeof Tesseract === 'undefined') {
+      statusEl.textContent = 'Tesseract.js gagal dimuat. Periksa koneksi internet dan buka file ini langsung di browser (Chrome/Edge/Firefox).';
+      return;
+    }
+    preview.src = URL.createObjectURL(file); preview.style.display = 'block';
+    textEl.value = ''; rows = []; render();
+    bar.value = 0; bar.style.display = 'block';
+    try {
+      statusEl.textContent = 'menyiapkan gambar';
+      const canvas = await preprocess(file);
+      const worker = await Tesseract.createWorker('eng', 1, {
+        logger: m => {
+          statusEl.textContent = m.status + (m.progress ? ' ' + Math.round(m.progress * 100) + '%' : '');
+          if (m.status === 'recognizing text') bar.value = m.progress;
+        }
+      });
+      const params = { tessedit_pageseg_mode: '6' };
+      if ($('whitelist').checked) params.tessedit_char_whitelist = 'Rp0123456789.,:- ';
+      await worker.setParameters(params);
+      const result = await worker.recognize(canvas);
+      await worker.terminate();
+      const text = result.data.text;
+      textEl.value = text;
+      rows = findRp(text).map(m => {
+        const desc = guessDescription(m);
+        const cat = guessCategory(m.line);
+        return { desc, amount: isNaN(m.value) ? '' : Math.round(m.value), type: cat === 'gaji' ? 'income' : 'expense',
+                 category: cat, keep: true, lineNo: m.lineNo, line: m.line, orig: m.orig, raw: m.raw };
+      });
+      render();
+      statusEl.textContent = rows.length ? `Selesai. ${rows.length} baris ditemukan.` : 'Selesai. Tidak ada “Rp” yang ditemukan.';
+    } catch (err) {
+      statusEl.textContent = 'OCR gagal: ' + err.message;
+    } finally {
+      bar.style.display = 'none';
+    }
+  }
+
+  // ---------- OCR helpers ----------
+  async function preprocess(file) {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(3, Math.max(1, 2000 / bmp.width));
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(bmp, 0, 0, c.width, c.height);
+    const img = ctx.getImageData(0, 0, c.width, c.height), d = img.data;
+    let lo = 255, hi = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const g = 0.299 * d[i] + 0.587 * d[i+1] + 0.114 * d[i+2];
+      d[i] = d[i+1] = d[i+2] = g;
+      if (g < lo) lo = g; if (g > hi) hi = g;
+    }
+    const range = Math.max(1, hi - lo);
+    for (let i = 0; i < d.length; i += 4) d[i] = d[i+1] = d[i+2] = (d[i] - lo) * 255 / range;
+    ctx.putImageData(img, 0, 0);
+    return c;
+  }
+
+  function findRp(text) {
+    const re = /R[pP]\.?\s*([0-9OoLlIi|SsBbZz][0-9OoLlIi|SsBbZz.,]*)/g;
+    const found = [];
+    text.split(/\r?\n/).forEach((line, i) => {
+      for (const m of line.matchAll(re)) {
+        const orig = m[1].replace(/[.,]+$/, '');
+        if (!/\d/.test(orig)) continue;
+        const raw = fixDigits(orig);
+        found.push({ lineNo: i + 1, line: line.trim(), match: m[0], raw, orig, value: parseAmount(raw) });
+      }
+    });
+    return found;
+  }
+  function fixDigits(s) {
+    const map = { O:'0', o:'0', L:'1', l:'1', I:'1', i:'1', '|':'1', S:'5', s:'5', B:'8', b:'6', Z:'2', z:'2' };
+    return s.replace(/[OoLlIi|SsBbZz]/g, c => map[c]);
+  }
+  function parseAmount(s) {
+    const lastComma = s.lastIndexOf(','), lastDot = s.lastIndexOf('.');
+    if (lastComma > lastDot) return parseFloat(s.replace(/\./g, '').replace(',', '.'));
+    if (lastDot > -1 && s.length - lastDot - 1 !== 3) return parseFloat(s.replace(/,/g, ''));
+    return parseFloat(s.replace(/[.,]/g, ''));
+  }
+  function guessDescription(m) {
+    const d = m.line.replace(m.match, ' ').replace(/[:\-–|_=]+/g, ' ').replace(/\s+/g, ' ').trim();
+    return (d || 'Transaksi').slice(0, 40);
+  }
+  function guessCategory(line) {
+    const rules = [
+      ['gaji', /gaji|bonus|salary/i],
+      ['makanan', /makan|kopi|resto|warung|bakso|nasi|ayam|minum|cafe|kafe|roti|snack/i],
+      ['transportasi', /bensin|bbm|pertamina|grab|gojek|ojek|parkir|tol|taksi/i],
+      ['belanja', /belanja|mart|toko|market|indomaret|alfamart/i],
+      ['tagihan', /listrik|pln|pulsa|internet|wifi|tagihan|bpjs|pdam/i],
+      ['hiburan', /film|bioskop|netflix|spotify|game|streaming/i]
+    ];
+    for (const [cat, re] of rules) if (re.test(line)) return cat;
+    return 'lainnya';
+  }
+
+  // ---------- render editable rows ----------
+  function render() {
+    const has = rows.length > 0;
+    saveBtn.style.display = discardBtn.style.display = hintEl.style.display = has ? '' : 'none';
+    if (!has) {
+      listEl.innerHTML = '<div class="empty-state">✨ Belum ada hasil.<br>Unggah gambar untuk memulai.</div>';
+      return;
+    }
+    listEl.innerHTML = rows.map((r, i) => `
+      <div class="tx-row ${r.keep ? '' : 'off'}" data-i="${i}">
+        <div class="row-top">
+          <input class="f-desc" type="text" maxlength="40" value="${esc(r.desc)}" placeholder="Deskripsi">
+          <input class="f-amount" type="number" min="1" step="1" value="${esc(r.amount)}" placeholder="Jumlah (Rp)">
+        </div>
+        <div class="row-bottom">
+          <select class="f-type">
+            <option value="expense" ${r.type === 'expense' ? 'selected' : ''}>Pengeluaran</option>
+            <option value="income" ${r.type === 'income' ? 'selected' : ''}>Pemasukan</option>
+          </select>
+          <select class="f-cat">
+            ${CATEGORIES.map(([v, l]) => `<option value="${v}" ${r.category === v ? 'selected' : ''}>${l}</option>`).join('')}
+          </select>
+          <label class="keep"><input type="checkbox" class="f-keep" ${r.keep ? 'checked' : ''}> Simpan</label>
+          <button class="delete-btn" title="Buang baris" aria-label="Buang baris">✕</button>
+        </div>
+        <div class="src">Baris ${r.lineNo}: “${esc(r.line)}”${r.orig !== r.raw ? ` · terbaca <b>${esc(r.orig)}</b>, dikoreksi ke ${esc(r.raw)}` : ''}</div>
+      </div>`).join('');
+  }
+
+  function sync(e) {
+    const el = e.target, rowEl = el.closest('.tx-row');
+    if (!rowEl) return;
+    const r = rows[+rowEl.dataset.i];
+    if (el.classList.contains('f-desc')) r.desc = el.value;
+    else if (el.classList.contains('f-amount')) { r.amount = el.value; el.classList.remove('bad'); }
+    else if (el.classList.contains('f-type')) r.type = el.value;
+    else if (el.classList.contains('f-cat')) r.category = el.value;
+    else if (el.classList.contains('f-keep')) { r.keep = el.checked; rowEl.classList.toggle('off', !r.keep); }
+  }
+  listEl.addEventListener('input', sync);
+  listEl.addEventListener('change', sync);
+  listEl.addEventListener('click', e => {
+    const btn = e.target.closest('.delete-btn');
+    if (!btn) return;
+    rows.splice(+btn.closest('.tx-row').dataset.i, 1);
+    render();
+  });
+  discardBtn.addEventListener('click', () => { rows = []; render(); });
+
+  // ---------- save to FinTrack's localStorage ----------
+  saveBtn.addEventListener('click', () => {
+    const chosen = rows.filter(r => r.keep);
+    if (!chosen.length) { toast('Tidak ada baris yang dipilih.'); return; }
+
+    let bad = false;
+    listEl.querySelectorAll('.tx-row').forEach(rowEl => {
+      const r = rows[+rowEl.dataset.i];
+      if (!r.keep) return;
+      const amt = Math.round(parseFloat(r.amount));
+      const okAmt = !isNaN(amt) && amt > 0;
+      rowEl.querySelector('.f-amount').classList.toggle('bad', !okAmt);
+      rowEl.querySelector('.f-desc').classList.toggle('bad', !r.desc.trim());
+      if (!okAmt || !r.desc.trim()) bad = true;
+    });
+    if (bad) { toast('Lengkapi deskripsi dan jumlah yang bertanda merah.'); return; }
+
+    try {
+      let existing = [];
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored) { const p = JSON.parse(stored); if (Array.isArray(p)) existing = p; }
+      const now = Date.now();
+      chosen.forEach((r, k) => existing.push({
+        id: now.toString(36) + Math.random().toString(36).substring(2, 8),
+        description: r.desc.trim(),
+        amount: Math.round(parseFloat(r.amount)),
+        type: r.type,
+        category: r.category,
+        date: new Date(now + k).toISOString()
+      }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(existing));
+      rows = rows.filter(r => !r.keep);
+      render();
+      toast(`✅ ${chosen.length} transaksi disimpan ke FinTrack.`);
+    } catch (err) {
+      toast('Gagal menyimpan: ' + err.message);
+    }
+  });
+})();
+</script>
+</body>
+</html>
